@@ -7,7 +7,12 @@ import { promisify } from "node:util"
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
-import { getArtifactInstructions, getTemplate, resolveChangeLocation } from "../assets/skills/_shared/references/openspec.js"
+import {
+  getArtifactInstructions,
+  getTemplate,
+  resolveChangeLocation,
+  writeText,
+} from "../assets/skills/_shared/references/openspec.js"
 
 const execFileAsync = promisify(execFile)
 const tempDirs: string[] = []
@@ -46,6 +51,7 @@ async function createWorkspace() {
     ["assets/skills/package.json", ".opencode/skills/package.json"],
     ["assets/skills/_shared/references/openspec.js", ".opencode/skills/_shared/references/openspec.js"],
     ["assets/skills/_shared/references/openspec-cli.js", ".opencode/skills/_shared/references/openspec-cli.js"],
+    ["assets/skills/_shared/references/workspace-fs.js", ".opencode/skills/_shared/references/workspace-fs.js"],
   ] as const
 
   for (const [source, target] of files) {
@@ -169,6 +175,145 @@ describe("reference scripts", () => {
 
     const status = await runJson(projectDir, "status", ["scoped-change"], { OPENSPEC_DIR: openspecDir })
     expect(status.slug).toBe("scoped-change")
+  })
+
+  it("CLI 拒绝绝对路径和含 .. 的 OPENSPEC_DIR，且不创建越界目录", async () => {
+    for (const isAbsolute of [true, false]) {
+      const projectDir = await createWorkspace()
+      const outsideDir = `${projectDir}-outside`
+      const directory = isAbsolute ? outsideDir : path.relative(projectDir, outsideDir)
+      await rm(outsideDir, { recursive: true, force: true })
+
+      const failure = await runCli(projectDir, ["new-change", "Escaping Change"], { OPENSPEC_DIR: directory }).then(
+        () => undefined,
+        (error: unknown) => error as Error & { code?: number; stderr?: string; stdout?: string },
+      )
+
+      expect(failure?.code).toBe(1)
+      expect(JSON.parse(String(failure?.stderr))).toMatchObject({
+        error: expect.stringContaining("项目内的相对路径"),
+      })
+      expect(await exists(outsideDir)).toBe(false)
+    }
+  })
+
+  it("CLI 空 OPENSPEC_DIR 使用默认目录，且接受嵌套相对目录", async () => {
+    const projectDir = await createWorkspace()
+    await runJson(projectDir, "new-change", ["Default Directory"], { OPENSPEC_DIR: "" })
+    await runJson(projectDir, "new-change", ["Nested Directory"], { OPENSPEC_DIR: "planning/specs" })
+
+    expect(await exists(path.join(projectDir, "openspec", "changes", "default-directory"))).toBe(true)
+    expect(await exists(path.join(projectDir, "planning", "specs", "changes", "nested-directory"))).toBe(true)
+  })
+
+  it("工作区目录解析器拒绝 NUL，并将空值规范为默认目录", async () => {
+    const { normalizeWorkspaceDirectory } = await import(
+      "../assets/skills/_shared/references/workspace-fs.js"
+    )
+
+    expect(() => normalizeWorkspaceDirectory("\0")).toThrow(/项目内的相对路径/)
+    expect(() => normalizeWorkspaceDirectory("C:relative")).toThrow(/项目内的相对路径/)
+    expect(normalizeWorkspaceDirectory("  ")).toBe("openspec")
+    expect(normalizeWorkspaceDirectory("planning/specs")).toBe("planning/specs")
+  })
+
+  it("instructions 拒绝读取指向项目外的 workflow 文件符号链接", async () => {
+    const projectDir = await createWorkspace()
+    const { baseDir, slug } = await prepareChange(projectDir, "Linked Design Change")
+    const outsideDir = await makeTempDir("opencode-spec-outside-file-")
+    const secret = "OUTSIDE_SYMLINK_FILE_FIXTURE"
+    const outsideFile = path.join(outsideDir, "design.md")
+    await writeFile(outsideFile, secret, "utf8")
+    await rm(path.join(baseDir, "design.md"))
+    await symlink(outsideFile, path.join(baseDir, "design.md"), "file")
+
+    const failure = await runCli(projectDir, ["instructions", "tasks", `--change=${slug}`]).then(
+      () => undefined,
+      (error: unknown) => error as Error & { code?: number; stderr?: string; stdout?: string },
+    )
+
+    expect(failure?.code).toBe(1)
+    expect(String(failure?.stderr)).toContain(`openspec/changes/${slug}/design.md`)
+    expect(String(failure?.stderr)).not.toContain(secret)
+    expect(String(failure?.stdout)).not.toContain(secret)
+
+    await expect(getArtifactInstructions(projectDir, slug, "tasks")).rejects.toThrow(
+      `openspec/changes/${slug}/design.md`,
+    )
+  })
+
+  it("instructions 拒绝递归遍历指向项目外的 workflow 目录符号链接", async () => {
+    const projectDir = await createWorkspace()
+    const { baseDir, slug } = await prepareChange(projectDir, "Linked Specs Change")
+    const outsideDir = await makeTempDir("opencode-spec-outside-directory-")
+    const secret = "OUTSIDE_SYMLINK_DIRECTORY_FIXTURE"
+    await writeFile(path.join(outsideDir, "spec.md"), secret, "utf8")
+    await rm(path.join(baseDir, "specs"), { recursive: true, force: true })
+    await symlink(outsideDir, path.join(baseDir, "specs"), "dir")
+
+    const failure = await runCli(projectDir, ["instructions", "tasks", `--change=${slug}`]).then(
+      () => undefined,
+      (error: unknown) => error as Error & { code?: number; stderr?: string; stdout?: string },
+    )
+
+    expect(failure?.code).toBe(1)
+    expect(String(failure?.stderr)).toContain(`openspec/changes/${slug}/specs`)
+    expect(String(failure?.stderr)).not.toContain(secret)
+    expect(String(failure?.stdout)).not.toContain(secret)
+  })
+
+  it("new-change 拒绝通过 OpenSpec 根目录符号链接向项目外写入", async () => {
+    const projectDir = await createWorkspace()
+    const outsideDir = await makeTempDir("opencode-spec-outside-write-")
+    await symlink(outsideDir, path.join(projectDir, "openspec"), "dir")
+
+    const failure = await runCli(projectDir, ["new-change", "Escaping Scaffold"]).then(
+      () => undefined,
+      (error: unknown) => error as Error & { code?: number; stderr?: string },
+    )
+
+    expect(failure?.code).toBe(1)
+    expect(String(failure?.stderr)).toContain("openspec")
+    expect(await exists(path.join(outsideDir, "changes"))).toBe(false)
+  })
+
+  it("写入允许指向项目内目标的目录符号链接", async () => {
+    const projectDir = await createWorkspace()
+    const insideDir = path.join(projectDir, "workspace-target")
+    await mkdir(insideDir)
+    await symlink(insideDir, path.join(projectDir, "workspace-alias"), "dir")
+
+    await writeText(path.join(projectDir, "workspace-alias", "artifact.md"), "# Safe alias", projectDir)
+
+    expect(await readFile(path.join(insideDir, "artifact.md"), "utf8")).toBe("# Safe alias\n")
+  })
+
+  it("archive 拒绝通过 OpenSpec 根目录符号链接移动项目外的变更", async () => {
+    const projectDir = await createWorkspace()
+    const outsideDir = await makeTempDir("opencode-spec-outside-archive-")
+    const slug = "outside-archive-change"
+    const outsideChangeDir = path.join(outsideDir, "changes", slug)
+    await mkdir(path.join(outsideChangeDir, "specs"), { recursive: true })
+    await writeFile(path.join(outsideChangeDir, ".openspec.yaml"), "schema: spec-driven\n", "utf8")
+    await writeFile(path.join(outsideChangeDir, "proposal.md"), "# Proposal\n", "utf8")
+    await writeFile(path.join(outsideChangeDir, "design.md"), "# Design\n", "utf8")
+    await writeFile(
+      path.join(outsideChangeDir, "tasks.md"),
+      "# Tasks\n\n## Implementation\n- [x] 1.1 complete\n",
+      "utf8",
+    )
+    await writeFile(path.join(outsideChangeDir, "specs", "spec.md"), "# Delta\n", "utf8")
+    await symlink(outsideDir, path.join(projectDir, "openspec"), "dir")
+
+    const failure = await runCli(projectDir, ["archive", `--change=${slug}`, "--specs-state=synced"]).then(
+      () => undefined,
+      (error: unknown) => error as Error & { code?: number; stderr?: string },
+    )
+
+    expect(failure?.code).toBe(1)
+    expect(String(failure?.stderr)).toContain("符号链接")
+    expect(await exists(outsideChangeDir)).toBe(true)
+    expect(await exists(path.join(outsideDir, "changes", "archive"))).toBe(false)
   })
 
   it("list 遇到损坏变更目录时降级为 invalid，不导致全局崩溃", async () => {
@@ -459,6 +604,11 @@ describe("reference scripts", () => {
     const bundledTemplatePath = path.join(projectDir, "fake-package", "assets", "templates", "proposal.md")
     await mkdir(path.dirname(fakeReferencePath), { recursive: true })
     await writeFile(fakeReferencePath, await readFile(path.join(repoRoot, "assets", "skills", "_shared", "references", "openspec.js")), "utf8")
+    await writeFile(
+      path.join(path.dirname(fakeReferencePath), "workspace-fs.js"),
+      await readFile(path.join(repoRoot, "assets", "skills", "_shared", "references", "workspace-fs.js")),
+      "utf8",
+    )
     await mkdir(bundledTemplatePath, { recursive: true })
 
     const openspecModule = await import(`${pathToFileURL(fakeReferencePath).href}?templates-read-error`)

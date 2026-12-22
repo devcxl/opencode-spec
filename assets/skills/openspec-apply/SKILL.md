@@ -54,12 +54,14 @@ Implement tasks from an OpenSpec change.
 
 4. **Read context files**
 
-   Read every file path listed under `contextFiles` from the apply instructions output.
-   The files depend on the schema being used:
-   - **spec-driven**: proposal, specs, design, tasks
-   - Other schemas: follow the contextFiles from CLI output
+    Read every file path listed under `contextFiles` from the apply instructions output.
+    The files depend on the schema being used:
+    - **spec-driven**: proposal, specs, design, tasks
+    - Other schemas: follow the contextFiles from CLI output
 
-   Do not copy `context` or `operationGuidance` verbatim into implementation files or planning artifacts unless the user separately asks for that content.
+    If a reference-script command rejects a workflow path because it is a symbolic link, do not read or follow the target and do not silently skip the artifact. Report the path-specific error and ask the project owner to replace the link with a regular in-project file or directory.
+
+    Do not copy `context` or `operationGuidance` verbatim into implementation files or planning artifacts unless the user separately asks for that content.
 
 5. **Show current progress**
 

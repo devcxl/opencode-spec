@@ -1,8 +1,33 @@
-import { access, lstat, mkdir, readFile, readdir, realpath, rename, rm, stat, writeFile } from "node:fs/promises"
+import { access, readFile } from "node:fs/promises"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
+import {
+  createWorkspaceFilesystem,
+  ensureDirectoryInWorkspace,
+  isWorkspaceFilesystem,
+  listDirectoriesInWorkspace,
+  listFilesRecursiveInWorkspace,
+  moveWithinWorkspace,
+  pathExistsInWorkspace,
+  readOptionalTextInWorkspace,
+  statInWorkspace,
+  writeTextInWorkspace,
+} from "./workspace-fs.js"
 
 export const projectRoot = process.cwd()
+
+async function workspaceFor(projectDir = projectRoot) {
+  if (isWorkspaceFilesystem(projectDir)) return projectDir
+  return createWorkspaceFilesystem(projectDir, "openspec")
+}
+
+function projectRootPath(projectDir = projectRoot) {
+  return isWorkspaceFilesystem(projectDir) ? projectDir.projectRoot : path.resolve(projectDir)
+}
+
+function projectPath(projectDir, relativePath) {
+  return path.join(projectRootPath(projectDir), relativePath)
+}
 
 /**
  * 插件内置模板目录：<package>/assets/templates/
@@ -216,8 +241,8 @@ export function parseProposalFrontmatter(content) {
   return { slug: parsed.slug, createdAt: parsed.createdAt }
 }
 
-export async function readProposalFrontmatter(filePath) {
-  const content = await readOptionalText(filePath)
+export async function readProposalFrontmatter(filePath, projectDir = projectRoot) {
+  const content = await readOptionalText(filePath, projectDir)
   if (content == null) {
     throw new Error("未找到 proposal.md")
   }
@@ -238,8 +263,8 @@ function getArtifactDefinition(artifactId) {
  * 读取变更目录下 .openspec.yaml 的 skip_specs 标记。
  * 该标记表示此变更没有（也不应有）delta specs。
  */
-async function readChangeSkipSpecs(changeDirPath) {
-  const openspecYaml = await readOptionalText(path.join(changeDirPath, ".openspec.yaml"))
+async function readChangeSkipSpecs(changeDirPath, projectDir) {
+  const openspecYaml = await readOptionalText(path.join(changeDirPath, ".openspec.yaml"), projectDir)
   if (!openspecYaml) {
     return false
   }
@@ -316,7 +341,7 @@ export function validateSlug(value) {
 }
 
 export function toRelativePath(baseDir, targetPath) {
-  return path.relative(baseDir, targetPath).replace(/\\/g, "/")
+  return path.relative(projectRootPath(baseDir), targetPath).replace(/\\/g, "/")
 }
 
 export function normalizeTaskId(taskId) {
@@ -437,21 +462,14 @@ export function appendVerificationNotes(markdown, verificationSummary) {
   return `${normalized}\n\n## Verification Notes\n${item}\n`
 }
 
-export async function pathExists(targetPath) {
-  try {
-    await access(targetPath)
-    return true
-  } catch {
-    return false
-  }
+export async function pathExists(targetPath, projectDir) {
+  const workspace = await workspaceFor(projectDir)
+  return pathExistsInWorkspace(workspace, targetPath)
 }
 
-export async function readOptionalText(filePath) {
-  if (!(await pathExists(filePath))) {
-    return null
-  }
-
-  return readFile(filePath, "utf8")
+export async function readOptionalText(filePath, projectDir) {
+  const workspace = await workspaceFor(projectDir)
+  return readOptionalTextInWorkspace(workspace, filePath)
 }
 
 async function readOptionalAssetText(filePath) {
@@ -464,49 +482,27 @@ async function readOptionalAssetText(filePath) {
   return readFile(filePath, "utf8")
 }
 
-export async function ensureParentDir(filePath) {
-  await mkdir(path.dirname(filePath), { recursive: true })
+export async function ensureParentDir(filePath, projectDir) {
+  const workspace = await workspaceFor(projectDir)
+  await ensureDirectoryInWorkspace(workspace, path.dirname(filePath))
 }
 
-export async function writeText(filePath, content) {
-  await ensureParentDir(filePath)
-  await writeFile(filePath, content.endsWith("\n") ? content : `${content}\n`, "utf8")
+export async function writeText(filePath, content, projectDir) {
+  const workspace = await workspaceFor(projectDir)
+  await writeTextInWorkspace(workspace, filePath, content)
 }
 
-export async function listDirectories(dirPath) {
-  if (!(await pathExists(dirPath))) {
-    return []
-  }
-
-  const entries = await readdir(dirPath, { withFileTypes: true })
-  return entries
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name)
-    .sort((left, right) => left.localeCompare(right))
+export async function listDirectories(dirPath, projectDir) {
+  return listDirectoriesInWorkspace(await workspaceFor(projectDir), dirPath)
 }
 
-export async function listFilesRecursive(dirPath) {
-  if (!(await pathExists(dirPath))) {
-    return []
-  }
-
-  const entries = await readdir(dirPath, { withFileTypes: true })
-  const files = await Promise.all(
-    entries.map(async (entry) => {
-      const entryPath = path.join(dirPath, entry.name)
-      if (entry.isDirectory()) {
-        return listFilesRecursive(entryPath)
-      }
-
-      return [entryPath]
-    }),
-  )
-
-  return files.flat().sort((left, right) => left.localeCompare(right))
+export async function listFilesRecursive(dirPath, projectDir) {
+  return listFilesRecursiveInWorkspace(await workspaceFor(projectDir), dirPath)
 }
 
 export function openspecRoot(projectDir = projectRoot) {
-  return path.join(projectDir, process.env.OPENSPEC_DIR || "openspec")
+  const directory = isWorkspaceFilesystem(projectDir) ? projectDir.directory : "openspec"
+  return path.join(projectRootPath(projectDir), directory)
 }
 
 export function changesRoot(projectDir = projectRoot) {
@@ -551,15 +547,17 @@ export function datedArchiveChangeDir(projectDir = projectRoot, name, archivedAt
 }
 
 export async function ensureOpenSpecStructure(projectDir = projectRoot) {
+  projectDir = await workspaceFor(projectDir)
   const targets = [specsRoot(projectDir), changesRoot(projectDir), archiveRoot(projectDir)]
 
   for (const target of targets) {
-    await mkdir(target, { recursive: true })
+    await ensureDirectoryInWorkspace(projectDir, target)
   }
 }
 
 export async function readProjectConfig(projectDir = projectRoot) {
-  const raw = await readOptionalText(projectConfigPath(projectDir))
+  projectDir = await workspaceFor(projectDir)
+  const raw = await readOptionalText(projectConfigPath(projectDir), projectDir)
   const parsed = parseSimpleDocument(raw ?? "")
   const schema = typeof parsed.schema === "string" && parsed.schema.trim() ? parsed.schema.trim() : SCHEMA.name
 
@@ -571,9 +569,10 @@ export async function readProjectConfig(projectDir = projectRoot) {
 }
 
 async function inferChangeMetaFromLocation(projectDir, slug, location) {
+  projectDir = await workspaceFor(projectDir)
   const { schema: defaultSchema } = await readProjectConfig(projectDir)
   const openspecYamlPath = path.join(location.dirPath, ".openspec.yaml")
-  const openspecYaml = await readOptionalText(openspecYamlPath)
+  const openspecYaml = await readOptionalText(openspecYamlPath, projectDir)
 
   let schema = defaultSchema
   let createdAt = undefined
@@ -588,7 +587,7 @@ async function inferChangeMetaFromLocation(projectDir, slug, location) {
   }
 
   const targetProposalPath = path.join(location.dirPath, "proposal.md")
-  const hasProposal = await pathExists(targetProposalPath)
+  const hasProposal = await pathExists(targetProposalPath, projectDir)
 
   if (!openspecYaml && !hasProposal) {
     throw new Error(`未找到变更 ${slug} 的元数据（缺少 .openspec.yaml 或 proposal.md）`)
@@ -597,11 +596,11 @@ async function inferChangeMetaFromLocation(projectDir, slug, location) {
   let updatedAt = undefined
 
   if (hasProposal) {
-    const proposalStats = await stat(targetProposalPath)
+    const proposalStats = await statInWorkspace(projectDir, targetProposalPath)
     updatedAt = proposalStats.mtime.toISOString()
 
     try {
-      const frontmatter = await readProposalFrontmatter(targetProposalPath)
+      const frontmatter = await readProposalFrontmatter(targetProposalPath, projectDir)
       if (frontmatter.slug !== slug) {
         throw new Error(`proposal.md frontmatter slug 与变更目录不一致：${frontmatter.slug} !== ${slug}`)
       }
@@ -616,7 +615,7 @@ async function inferChangeMetaFromLocation(projectDir, slug, location) {
     }
   }
 
-  const dirStats = await stat(location.dirPath)
+  const dirStats = await statInWorkspace(projectDir, location.dirPath)
   if (!createdAt) {
     createdAt = dirStats.birthtime?.toISOString() || dirStats.mtime.toISOString()
   }
@@ -624,7 +623,7 @@ async function inferChangeMetaFromLocation(projectDir, slug, location) {
     updatedAt = dirStats.mtime.toISOString()
   }
 
-  const archivedAt = location.status === "archived" ? (await stat(location.dirPath)).mtime.toISOString() : undefined
+  const archivedAt = location.status === "archived" ? (await statInWorkspace(projectDir, location.dirPath)).mtime.toISOString() : undefined
 
   return {
     archivedAt,
@@ -639,7 +638,7 @@ async function inferChangeMetaFromLocation(projectDir, slug, location) {
 
 async function resolveArchivedChangeLocation(projectDir, slug) {
   const archivedRoot = archiveRoot(projectDir)
-  if (!(await pathExists(archivedRoot))) {
+  if (!(await pathExists(archivedRoot, projectDir))) {
     return null
   }
 
@@ -652,14 +651,10 @@ async function resolveArchivedChangeLocation(projectDir, slug) {
     return datedMatch?.[1] === slug
   }
 
-  const entries = await readdir(archivedRoot, { withFileTypes: true })
-  for (const entry of entries) {
-    if (!entry.isDirectory()) {
-      continue
-    }
-
-    const dirPath = path.join(archivedRoot, entry.name)
-    if (matchesArchivedSlug(entry.name)) {
+  const entries = await listDirectories(archivedRoot, projectDir)
+  for (const entryName of entries) {
+    const dirPath = path.join(archivedRoot, entryName)
+    if (matchesArchivedSlug(entryName)) {
       return {
         dirPath,
         slug,
@@ -672,9 +667,10 @@ async function resolveArchivedChangeLocation(projectDir, slug) {
 }
 
 export async function resolveChangeLocation(projectDir = projectRoot, name) {
+  projectDir = await workspaceFor(projectDir)
   const slug = slugify(name)
   const activeDir = changeDir(projectDir, slug)
-  if (await pathExists(activeDir)) {
+  if (await pathExists(activeDir, projectDir)) {
     return {
       dirPath: activeDir,
       slug,
@@ -686,6 +682,7 @@ export async function resolveChangeLocation(projectDir = projectRoot, name) {
 }
 
 export async function resolveChangeMeta(projectDir = projectRoot, name) {
+  projectDir = await workspaceFor(projectDir)
   const slug = slugify(name)
   const location = await resolveChangeLocation(projectDir, slug)
   if (!location) {
@@ -721,11 +718,11 @@ function globPatternToRegExp(pattern) {
 async function matchOutputPath(projectDir, baseDir, outputPath) {
   if (!outputPath.includes("*")) {
     const filePath = path.join(baseDir, outputPath)
-    return (await pathExists(filePath)) ? [toRelativePath(projectDir, filePath)] : []
+    return (await pathExists(filePath, projectDir)) ? [toRelativePath(projectDir, filePath)] : []
   }
 
   const matcher = globPatternToRegExp(outputPath)
-  const files = await listFilesRecursive(baseDir)
+  const files = await listFilesRecursive(baseDir, projectDir)
   return files
     .filter((filePath) => matcher.test(toRelativePath(baseDir, filePath)))
     .map((filePath) => toRelativePath(projectDir, filePath))
@@ -749,6 +746,7 @@ function artifactTargetPaths(projectDir, slug, artifactId) {
 }
 
 export async function detectArtifactPaths(projectDir = projectRoot, name, artifactId) {
+  projectDir = await workspaceFor(projectDir)
   const location = await resolveChangeLocation(projectDir, name)
   if (!location) {
     throw new Error(`未找到变更 ${slugify(name)}`)
@@ -760,6 +758,7 @@ export async function detectArtifactPaths(projectDir = projectRoot, name, artifa
 }
 
 export async function getArtifactStatus(projectDir = projectRoot, name, artifactId) {
+  projectDir = await workspaceFor(projectDir)
   const existingPaths = await detectArtifactPaths(projectDir, name, artifactId)
   if (existingPaths.length > 0) {
     return {
@@ -773,7 +772,7 @@ export async function getArtifactStatus(projectDir = projectRoot, name, artifact
 
   // Check if the change's .openspec.yaml declares skip_specs
   const changeDirPath = changeDir(projectDir, name)
-  if (artifactId === "specs" && (await readChangeSkipSpecs(changeDirPath))) {
+  if (artifactId === "specs" && (await readChangeSkipSpecs(changeDirPath, projectDir))) {
     return {
       existingPaths: [],
       id: artifactId,
@@ -798,11 +797,12 @@ export async function getArtifactStatus(projectDir = projectRoot, name, artifact
 }
 
 export async function getChangeStatus(projectDir = projectRoot, name) {
+  projectDir = await workspaceFor(projectDir)
   const meta = await resolveChangeMeta(projectDir, name)
   const artifacts = await Promise.all(SCHEMA.artifacts.map((artifact) => getArtifactStatus(projectDir, meta.slug, artifact.id)))
   const applyReady = SCHEMA.applyRequires.every((artifactId) => artifacts.find((artifact) => artifact.id === artifactId)?.state === "done")
 
-  const root = path.resolve(projectDir, openspecRoot(projectDir))
+  const root = path.resolve(openspecRoot(projectDir))
   const changeDirPath = changeDir(projectDir, meta.slug)
   const changeRootRel = toRelativePath(projectDir, changeDirPath)
 
@@ -847,17 +847,18 @@ export async function getChangeStatus(projectDir = projectRoot, name) {
 }
 
 export async function createChangeScaffold(projectDir = projectRoot, name) {
+  projectDir = await workspaceFor(projectDir)
   await ensureOpenSpecStructure(projectDir)
 
   const slug = validateSlug(name)
   const targetDir = changeDir(projectDir, slug)
-  if (await pathExists(targetDir)) {
+  if (await pathExists(targetDir, projectDir)) {
     throw new Error(`变更 ${slug} 已存在，请使用不同的名称`)
   }
 
   const { schema } = await readProjectConfig(projectDir)
   const specsDir = changeSpecsDir(projectDir, slug)
-  await mkdir(specsDir, { recursive: true })
+  await ensureDirectoryInWorkspace(projectDir, specsDir)
 
   const openspecYamlPath = path.join(targetDir, ".openspec.yaml")
   const createdAt = new Date().toISOString()
@@ -867,6 +868,7 @@ export async function createChangeScaffold(projectDir = projectRoot, name) {
       createdAt,
       schema,
     }),
+    projectDir,
   )
 
   return {
@@ -878,6 +880,7 @@ export async function createChangeScaffold(projectDir = projectRoot, name) {
 }
 
 export async function getArtifactInstructions(projectDir = projectRoot, name, artifactId) {
+  projectDir = await workspaceFor(projectDir)
   const meta = await resolveChangeMeta(projectDir, name)
   const status = await getArtifactStatus(projectDir, meta.slug, artifactId)
   const definition = getArtifactDefinition(artifactId)
@@ -889,7 +892,7 @@ export async function getArtifactInstructions(projectDir = projectRoot, name, ar
       const paths = await detectArtifactPaths(projectDir, meta.slug, depId)
       const files = await Promise.all(
         paths.map(async (relativePath) => ({
-          content: (await readOptionalText(path.join(projectDir, relativePath))) ?? "",
+          content: (await readOptionalText(projectPath(projectDir, relativePath), projectDir)) ?? "",
           path: relativePath,
         })),
       )
@@ -928,6 +931,7 @@ export async function getArtifactInstructions(projectDir = projectRoot, name, ar
 }
 
 export async function prepareApply(projectDir = projectRoot, name) {
+  projectDir = await workspaceFor(projectDir)
   const meta = await resolveChangeMeta(projectDir, name)
   const tasksStatus = await getArtifactStatus(projectDir, meta.slug, "tasks")
   if (tasksStatus.state !== "done") {
@@ -945,8 +949,8 @@ export async function prepareApply(projectDir = projectRoot, name) {
     }
   }
 
-  const taskFilePath = path.join(projectDir, artifactTargetPaths(projectDir, meta.slug, "tasks")[0])
-  const content = (await readOptionalText(taskFilePath)) ?? ""
+  const taskFilePath = projectPath(projectDir, artifactTargetPaths(projectDir, meta.slug, "tasks")[0])
+  const content = (await readOptionalText(taskFilePath, projectDir)) ?? ""
   validateTasksMarkdown(content)
 
   const tasks = parseTasks(content)
@@ -994,9 +998,10 @@ export async function prepareApply(projectDir = projectRoot, name) {
 }
 
 export async function markChangeTasks(projectDir = projectRoot, name, completeTaskIds = [], verificationSummary) {
+  projectDir = await workspaceFor(projectDir)
   const meta = await resolveChangeMeta(projectDir, name)
   const filePath = tasksPath(projectDir, meta.slug)
-  const current = (await readOptionalText(filePath)) ?? ""
+  const current = (await readOptionalText(filePath, projectDir)) ?? ""
   if (!current) {
     throw new Error("未找到 tasks.md")
   }
@@ -1009,7 +1014,7 @@ export async function markChangeTasks(projectDir = projectRoot, name, completeTa
 
   const nextContent = appendVerificationNotes(content, verificationSummary)
   if (nextContent !== current) {
-    await writeText(filePath, nextContent)
+    await writeText(filePath, nextContent, projectDir)
   }
 
   const tasks = parseTasks(nextContent)
@@ -1031,6 +1036,7 @@ export async function markChangeTasks(projectDir = projectRoot, name, completeTa
 }
 
 export async function validateChange(projectDir = projectRoot, name, options = {}) {
+  projectDir = await workspaceFor(projectDir)
   const location = await resolveChangeLocation(projectDir, name)
   if (!location) {
     throw new Error(`未找到变更 ${slugify(name)}`)
@@ -1040,14 +1046,14 @@ export async function validateChange(projectDir = projectRoot, name, options = {
   const design = designPath(projectDir, location.slug)
   const tasks = tasksPath(projectDir, location.slug)
   const specsDir = path.join(location.dirPath, "specs")
-  const specs = (await listFilesRecursive(specsDir)).filter((filePath) => filePath.endsWith(".md"))
+  const specs = (await listFilesRecursive(specsDir, projectDir)).filter((filePath) => filePath.endsWith(".md"))
 
   const warnings = []
   const errors = []
   const treatMissingAsError = options.strict || options.requirePlanningArtifacts
 
   const checkFile = async (filePath, label) => {
-    if (await pathExists(filePath)) {
+    if (await pathExists(filePath, projectDir)) {
       return filePath
     }
 
@@ -1060,11 +1066,11 @@ export async function validateChange(projectDir = projectRoot, name, options = {
   const checkedTasks = await checkFile(tasks, "tasks.md")
 
   // skip_specs 变更不要求 specs/*.md；缺失才是错误。
-  if (specs.length === 0 && !(await readChangeSkipSpecs(location.dirPath))) {
+  if (specs.length === 0 && !(await readChangeSkipSpecs(location.dirPath, projectDir))) {
     ;(treatMissingAsError ? errors : warnings).push("缺少 specs/*.md")
   }
 
-  const tasksContent = checkedTasks ? await readOptionalText(checkedTasks) : null
+  const tasksContent = checkedTasks ? await readOptionalText(checkedTasks, projectDir) : null
   if (tasksContent) {
     try {
       validateTasksMarkdown(tasksContent)
@@ -1092,6 +1098,7 @@ export async function validateChange(projectDir = projectRoot, name, options = {
 }
 
 export async function verifyChange(projectDir = projectRoot, name) {
+  projectDir = await workspaceFor(projectDir)
   const validation = await validateChange(projectDir, name, { requirePlanningArtifacts: true, strict: true })
   const critical = [...validation.errors]
   const warnings = [...validation.warnings]
@@ -1099,7 +1106,7 @@ export async function verifyChange(projectDir = projectRoot, name) {
   const pendingTaskIds = []
 
   if (validation.files.tasks) {
-    const content = (await readOptionalText(validation.files.tasks)) ?? ""
+    const content = (await readOptionalText(validation.files.tasks, projectDir)) ?? ""
     const tasks = parseTasks(content)
     pendingTaskIds.push(...tasks.filter((task) => !task.checked).map((task) => task.id))
 
@@ -1137,7 +1144,7 @@ async function resolveArchiveSpecsState(projectDir, slug, declaredState) {
     throw new Error(`--specs-state 取值无效：${state}（可选：${ARCHIVE_SPECS_STATES.join("、")}）`)
   }
 
-  const skipSpecs = await readChangeSkipSpecs(changeDir(projectDir, slug))
+  const skipSpecs = await readChangeSkipSpecs(changeDir(projectDir, slug), projectDir)
   const hasDelta = (await detectArtifactPaths(projectDir, slug, "specs")).length > 0
 
   if (hasDelta && skipSpecs) {
@@ -1165,46 +1172,8 @@ async function resolveArchiveSpecsState(projectDir, slug, declaredState) {
   return "none"
 }
 
-/** 校验 candidatePath 严格位于 baseDir 内，拦截路径越界。 */
-function assertContainedPath(baseDir, candidatePath, label) {
-  const relative = path.relative(path.resolve(baseDir), path.resolve(candidatePath))
-  if (!relative || relative.startsWith("..") || path.isAbsolute(relative)) {
-    throw new Error(`${label}超出预期目录：${candidatePath}`)
-  }
-}
-
-/** 解析真实路径后再做包含校验，拦截经由中间符号链接的越界。 */
-async function assertRealPathContained(baseDir, candidatePath, label) {
-  const [base, candidate] = await Promise.all([realpath(baseDir), realpath(candidatePath)])
-  assertContainedPath(base, candidate, label)
-}
-
-/** lstat，仅在路径不存在时返回 null；其他错误照常抛出。 */
-async function lstatOrNull(candidatePath) {
-  try {
-    return await lstat(candidatePath)
-  } catch (error) {
-    if (error && error.code === "ENOENT") {
-      return null
-    }
-    throw error
-  }
-}
-
-/** 若路径存在且是符号链接则拒绝；用于防止移动到符号链接目标。 */
-async function assertNotSymlink(candidatePath, label) {
-  const info = await lstatOrNull(candidatePath)
-  if (info?.isSymbolicLink()) {
-    throw new Error(`${label}不能是符号链接：${candidatePath}`)
-  }
-}
-
-/** lstat 判定“目录项是否存在”，dangling symlink 也算存在。 */
-async function pathEntryExists(candidatePath) {
-  return (await lstatOrNull(candidatePath)) !== null
-}
-
 export async function getArchiveInstructions(projectDir = projectRoot, name) {
+  projectDir = await workspaceFor(projectDir)
   const meta = await resolveChangeMeta(projectDir, name)
   return {
     archive: meta.slug,
@@ -1225,9 +1194,10 @@ export async function getArchiveInstructions(projectDir = projectRoot, name) {
  * 注意：openspec.js 已接近体量上限，archive/specs 逻辑后续应拆分到独立模块。
  */
 export async function archiveChange(projectDir = projectRoot, name, options = {}) {
+  projectDir = await workspaceFor(projectDir)
   const slug = slugify(name)
   const activeDir = changeDir(projectDir, slug)
-  if (!(await pathExists(activeDir))) {
+  if (!(await pathExists(activeDir, projectDir))) {
     throw new Error(`未找到活动变更 ${slug}`)
   }
 
@@ -1241,18 +1211,12 @@ export async function archiveChange(projectDir = projectRoot, name, options = {}
   const meta = await resolveChangeMeta(projectDir, slug)
   const targetDir = datedArchiveChangeDir(projectDir, slug, new Date())
 
-  assertContainedPath(changesRoot(projectDir), activeDir, "活动变更目录")
-  await assertNotSymlink(activeDir, "活动变更目录")
-  await assertRealPathContained(changesRoot(projectDir), activeDir, "活动变更目录")
-  assertContainedPath(archiveRoot(projectDir), targetDir, "归档目标目录")
-  await assertNotSymlink(targetDir, "归档目标目录")
-
-  if (await pathEntryExists(targetDir)) {
+  if (await pathExists(targetDir, projectDir)) {
     throw new Error(`归档目标已存在：${path.basename(targetDir)}`)
   }
 
-  await mkdir(archiveRoot(projectDir), { recursive: true })
-  await rename(activeDir, targetDir)
+  await ensureDirectoryInWorkspace(projectDir, archiveRoot(projectDir))
+  await moveWithinWorkspace(projectDir, activeDir, targetDir)
 
   return {
     archivedTo: toRelativePath(projectDir, targetDir),
@@ -1268,10 +1232,11 @@ export async function archiveChange(projectDir = projectRoot, name, options = {}
 }
 
 export async function listChanges(projectDir = projectRoot) {
+  projectDir = await workspaceFor(projectDir)
   const summarizeChange = async (rootDir, name, archived = false) => {
     try {
       const tasksFilePath = path.join(rootDir, name, "tasks.md")
-      const tasksContent = (await readOptionalText(tasksFilePath)) ?? ""
+      const tasksContent = (await readOptionalText(tasksFilePath, projectDir)) ?? ""
       const tasks = parseTasks(tasksContent)
       const completedTasks = tasks.filter((task) => task.checked).length
       const pendingTasks = tasks.filter((task) => !task.checked).length
@@ -1307,8 +1272,8 @@ export async function listChanges(projectDir = projectRoot) {
     }
   }
 
-  const activeNames = (await listDirectories(changesRoot(projectDir))).filter((name) => name !== "archive")
-  const archivedNames = await listDirectories(archiveRoot(projectDir))
+  const activeNames = (await listDirectories(changesRoot(projectDir), projectDir)).filter((name) => name !== "archive")
+  const archivedNames = await listDirectories(archiveRoot(projectDir), projectDir)
 
   return {
     active: await Promise.all(activeNames.map((name) => summarizeChange(changesRoot(projectDir), name))),

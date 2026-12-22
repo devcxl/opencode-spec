@@ -12,6 +12,7 @@ import {
   prepareApply,
   runJsonCli,
 } from "./openspec.js"
+import { createWorkspaceFilesystem } from "./workspace-fs.js"
 
 function validateArguments(args, positionalCount, valueFlags, booleanFlags, usage) {
   const positionals = args.filter((argument) => !argument.startsWith("--"))
@@ -41,31 +42,33 @@ function validateArguments(args, positionalCount, valueFlags, booleanFlags, usag
 const [command, ...args] = process.argv.slice(2)
 
 await runJsonCli(async () => {
+  const workspace = await createWorkspaceFilesystem(process.cwd(), process.env.OPENSPEC_DIR)
+
   switch (command) {
     case "list":
       validateArguments(args, 0, [], [], "list")
-      return listChanges()
+      return listChanges(workspace)
 
     case "new-change":
       validateArguments(args, 1, [], [], "new-change <name>")
-      return createChangeScaffold(undefined, args[0])
+      return createChangeScaffold(workspace, args[0])
 
     case "status":
       validateArguments(args, 1, [], [], "status <name>")
-      return getChangeStatus(undefined, args[0])
+      return getChangeStatus(workspace, args[0])
 
     case "instructions": {
       const [artifactId] = validateArguments(args, 1, ["--change"], [], "instructions <artifact-id> --change=<name>")
       const name = getArgValue("--change", args)
       if (!name) throw new Error("Usage: openspec-cli instructions <artifact-id> --change=<name>")
-      return getArtifactInstructions(undefined, name, artifactId)
+      return getArtifactInstructions(workspace, name, artifactId)
     }
 
     case "prepare-apply": {
       validateArguments(args, 0, ["--change"], [], "prepare-apply --change=<name>")
       const name = getArgValue("--change", args)
       if (!name) throw new Error("Usage: openspec-cli prepare-apply --change=<name>")
-      return prepareApply(undefined, name)
+      return prepareApply(workspace, name)
     }
 
     case "mark-tasks": {
@@ -84,7 +87,7 @@ await runJsonCli(async () => {
             .filter(Boolean)
         : []
 
-      return markChangeTasks(undefined, name, completeTaskIds, getArgValue("--verification-summary", args) ?? undefined)
+      return markChangeTasks(workspace, name, completeTaskIds, getArgValue("--verification-summary", args) ?? undefined)
     }
 
     case "archive": {
@@ -93,8 +96,8 @@ await runJsonCli(async () => {
 
       const name = getArgValue("--change", args)
       if (!name) throw new Error(`Usage: openspec-cli ${usage}`)
-      if (hasFlag("--instructions", args)) return getArchiveInstructions(undefined, name)
-      return archiveChange(undefined, name, { specsState: getArgValue("--specs-state", args) })
+      if (hasFlag("--instructions", args)) return getArchiveInstructions(workspace, name)
+      return archiveChange(workspace, name, { specsState: getArgValue("--specs-state", args) })
     }
 
     default:
