@@ -23,4 +23,4 @@
 - CLI 回归测试通过：openspec 根 symlink 指向项目外时 new-change 拒绝，外部 changes 目录未创建。
 - CLI 回归测试通过：openspec 根 symlink 指向外部变更时 archive 失败，活动变更保留且外部 archive 未创建。
 - 已添加 stateless workspace-fs 边界模块；CLI 每次调用一次性解析 OPENSPEC_DIR 并传递 workspace；递归发现、直接读取、创建、写入和归档移动均经边界校验。参考脚本 35 项测试和 typecheck 通过；openspec-apply 指南已说明拒绝 symlink 输入时不跟随/跳过。
-- 35 项 reference-script 测试、全量 55 项测试、typecheck、build 均通过；覆盖常规 scaffold/archive、项目内 symlink 写入包含性及 symlink 读取拒绝；git diff --check 通过并完成变更审阅。
+- 35 项 reference-script 测试、全量 54 项测试、typecheck、build 均通过；覆盖常规 scaffold/archive、项目内 symlink 写入包含性及 symlink 读取拒绝；git diff --check 通过并完成变更审阅。
