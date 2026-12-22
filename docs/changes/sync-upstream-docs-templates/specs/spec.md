@@ -1,35 +1,26 @@
 ## Purpose
-插件内置的 artifact 模板（proposal/design/spec/tasks）通过三级回退机制加载，确保用户项目能覆盖插件内置模板，而插件内置模板始终可被参考脚本使用，无需用户手动复制。
+插件内置的 artifact 模板（proposal/design/spec/tasks）从插件包加载，缺失时使用硬编码默认模板。宿主提供可验证的显式用户确认契约前，不读取项目模板覆盖。
 
 ## ADDED Requirements
 
-### Requirement: 模板三级回退加载
+### Requirement: 插件包模板加载与默认兜底
 
-参考脚本的 `getTemplate()` 按顺序尝试以下来源，第一个存在的文件胜出：
+参考脚本的 `getTemplate()` MUST 按顺序选择以下来源，第一个存在的文件胜出，并 MUST NOT 检查或读取项目覆盖路径，除非未来变更满足宿主确认要求：
 
-1. 用户项目目录 `.opencode/opencode-spec/templates/<name>.md`
-2. 插件内置模板目录（`setupSkillsDir` 复制的临时目录）
-3. 硬编码的 `DEFAULT_TEMPLATES`
+1. 插件包内置目录 `assets/templates/<name>.md`
+2. 硬编码的 `DEFAULT_TEMPLATES`
 
-#### Scenario: 用户项目存在自定义模板
-- **WHEN** 用户在 `.opencode/opencode-spec/templates/` 放置了自定义 `proposal.md`
-- **THEN** `getTemplate("proposal")` 返回用户自定义内容
+#### Scenario: 项目模板覆盖存在
+- **WHEN** 项目目录 `.opencode/opencode-spec/templates/proposal.md` 存在
+- **THEN** `getTemplate("proposal")` 不检查、不读取该文件，并继续选择插件包模板
 
-#### Scenario: 用户未自定义但插件内置模板可用
-- **WHEN** 用户项目没有自定义模板，但插件已通过 `setupSkillsDir` 复制内置模板
+#### Scenario: 插件包内置模板可用
+- **WHEN** 插件包内包含 `assets/templates/proposal.md`
 - **THEN** `getTemplate("proposal")` 返回插件内置模板内容（新格式）
 
 #### Scenario: 插件内置模板也不可用
 - **WHEN** 插件内置模板目录缺失（如脚本被单独拷贝运行）
 - **THEN** `getTemplate("proposal")` 回退到硬编码 `DEFAULT_TEMPLATES` 内容
-
-### Requirement: 插件启动时复制内置模板
-
-`setupSkillsDir()` 在复制 skills 到临时目录的同时，将 `assets/templates/` 复制到临时目录的 `templates/` 子目录，使参考脚本可通过相对路径访问内置模板。
-
-#### Scenario: 插件启动复制模板
-- **WHEN** 插件 config 钩子执行 `setupSkillsDir()`
-- **THEN** 临时目录同时包含 `skills/` 与 `templates/`，`templates/` 内有 proposal.md、design.md、spec.md、tasks.md 四个文件
 
 ### Requirement: bootstrap 提示列出全部命令
 

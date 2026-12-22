@@ -1,8 +1,8 @@
 ## 1. 模板部署链路
 
-- [x] 1.1 `src/plugin/skills.ts`：`setupSkillsDir()` 同时复制 `assets/templates/` 到 `<temp>/templates/`，返回前验证四个模板文件存在
-- [x] 1.2 `assets/skills/_shared/references/openspec.js`：`getTemplate()` 改为三级回退（用户目录 → 插件内置临时目录 → DEFAULT_TEMPLATES），通过 `import.meta.url` 推导临时根并用 `pathExists()` 防御
-- [x] 1.3 `test/reference-scripts.test.ts`：新增模板回退测试（用户覆盖优先 / 内置模板可用 / 均缺失回退 DEFAULT_TEMPLATES）
+- [x] 1.1 `assets/skills/_shared/references/openspec.js`：从插件包 `assets/templates/` 直接读取模板，不创建资源副本
+- [x] 1.2 `getTemplate()`：使用包内模板，缺失时回退 `DEFAULT_TEMPLATES`；项目覆盖保持禁用
+- [x] 1.3 `test/reference-scripts.test.ts`：覆盖项目模板不读取、包内模板可用、均缺失时回退 `DEFAULT_TEMPLATES`
 
 ## 2. 用户可见性同步
 
@@ -22,7 +22,7 @@
 - [x] 4.2 手动冒烟：`node assets/skills/_shared/references/openspec.js` 相关函数在新临时目录布局下正常工作
 
 ## Verification Notes
-- 模板三级回退测试 9/9 通过（用户覆盖/内置模板/默认兜底）
+- 原项目覆盖优先行为已由 `require-explicit-trust-for-project-overrides` supersede；当前测试覆盖项目路径不读取、包内模板和默认兜底。
 - bootstrap/README 三语/docs 双语已同步 12 命令 13 技能
 - onboard 移除 CLI 检查；server.ts 提取 applyDirectoryCandidate；plugin 测试 15/15 通过
-- typecheck 通过；30/30 测试通过；冒烟验证模板三级回退正常
+- 原验证记录对应临时复制与项目覆盖设计，当前实现已改为包内只读加载；新的全量验证结果记录在 `require-explicit-trust-for-project-overrides` tasks.md。

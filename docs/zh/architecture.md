@@ -30,7 +30,9 @@ OpenCode 调用已注册的命令和技能；命令通过 `ctx.session.prompt` �
 - 注册前在内存中把 `.opencode/skills/` 占位符改写为包内脚本路径；源文件保持不变
 - 通过 `ctx.skill.transform` 注册 12 个内置技能及 2 个别名，共 14 个条目
 - 卸载时无需清理资源副本
-- 内置模板从包内 `assets/templates/` 读取；项目自定义模板优先，默认模板作为缺失时的兜底
+- bootstrap prompt 只从包内 `assets/prompts/` 读取，不检查项目 prompt 覆盖
+- 模板从包内 `assets/templates/` 读取，缺失时使用 `DEFAULT_TEMPLATES`；不检查项目模板覆盖
+- 项目 prompt/template 覆盖在宿主提供可验证的用户确认契约前保持禁用
 
 ### 2. Command 注册（`loadCommands`）
 

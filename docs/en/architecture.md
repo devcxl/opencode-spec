@@ -30,7 +30,9 @@ The plugin completes injection through these steps:
 - Rewrites `.opencode/skills/` placeholders to package script paths in memory; source files remain unchanged
 - Registers 12 built-in skills and 2 aliases (14 entries) through `ctx.skill.transform`
 - Unloading requires no resource-copy cleanup
-- Built-in templates are read from package `assets/templates/`, after project overrides and before the default fallback
+- Bootstrap prompts are read only from package `assets/prompts/`; project prompt overrides are not inspected
+- Templates are read from package `assets/templates/`, then `DEFAULT_TEMPLATES`; project template overrides are not inspected
+- Project prompt/template overrides remain disabled until the host provides verifiable user-confirmation provenance
 
 ### 2. Command registration (`loadCommands`)
 

@@ -40,7 +40,7 @@ export function createOpencodeSpec(packageRoot: string) {
 
     const sourceSkillsDir = path.join(packageRoot, "assets", "skills")
     const commandsDir = path.join(packageRoot, "assets", "commands")
-    const bootstrap = await loadBootstrap(packageRoot, ctx.location.project.directory)
+    const bootstrap = await loadBootstrap(packageRoot)
 
     const skills = await loadSkills(sourceSkillsDir, directory)
     await ctx.skill.transform((editor) => {

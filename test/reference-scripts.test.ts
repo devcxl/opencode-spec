@@ -7,7 +7,7 @@ import { promisify } from "node:util"
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
-import { getTemplate, resolveChangeLocation } from "../assets/skills/_shared/references/openspec.js"
+import { getArtifactInstructions, getTemplate, resolveChangeLocation } from "../assets/skills/_shared/references/openspec.js"
 
 const execFileAsync = promisify(execFile)
 const tempDirs: string[] = []
@@ -416,21 +416,23 @@ describe("reference scripts", () => {
     expect(specsArtifact?.state).toBe("skipped")
   })
 
-  it("getTemplate 三级回退：用户自定义模板优先", async () => {
+  it("getTemplate 忽略项目模板并读取插件包模板", async () => {
     const projectDir = await createWorkspace()
     const customDir = path.join(projectDir, ".opencode", "opencode-spec", "templates")
     await mkdir(customDir, { recursive: true })
-    await writeFile(path.join(customDir, "proposal.md"), "# Custom Proposal\n", "utf8")
+    await mkdir(path.join(customDir, "proposal.md"), { recursive: true })
+    await runJson(projectDir, "new-change", ["Ignore Project Template"])
 
-    const template = await getTemplate(projectDir, "proposal")
-    expect(template).toBe("# Custom Proposal\n")
+    const instructions = await getArtifactInstructions(projectDir, "ignore-project-template", "proposal")
+    const template = instructions.template
+    expect(template).toBe(await readFile(path.join(repoRoot, "assets", "templates", "proposal.md"), "utf8"))
   })
 
   it("getTemplate 三级回退：无用户自定义时直接读取插件包模板", async () => {
     const projectDir = await createWorkspace()
     const packagedTemplate = await readFile(path.join(repoRoot, "assets", "templates", "design.md"), "utf8")
 
-    expect(await getTemplate(projectDir, "design")).toBe(packagedTemplate)
+    expect(await getTemplate("design")).toBe(packagedTemplate)
   })
 
   it("getTemplate 三级回退：均缺失时回退 DEFAULT_TEMPLATES", async () => {
@@ -439,7 +441,7 @@ describe("reference scripts", () => {
     const openspecModule = await import(
       `${pathToFileURL(path.join(projectDir, ".opencode", "skills", "_shared", "references", "openspec.js")).href}?templates-default`
     )
-    const template = await openspecModule.getTemplate(projectDir, "proposal")
+    const template = await openspecModule.getTemplate("proposal")
     expect(template).toContain("## Why")
   })
 
@@ -460,6 +462,6 @@ describe("reference scripts", () => {
     await mkdir(bundledTemplatePath, { recursive: true })
 
     const openspecModule = await import(`${pathToFileURL(fakeReferencePath).href}?templates-read-error`)
-    await expect(openspecModule.getTemplate(projectDir, "proposal")).rejects.toThrow()
+    await expect(openspecModule.getTemplate("proposal")).rejects.toThrow()
   })
 })

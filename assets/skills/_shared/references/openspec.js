@@ -454,6 +454,16 @@ export async function readOptionalText(filePath) {
   return readFile(filePath, "utf8")
 }
 
+async function readOptionalAssetText(filePath) {
+  try {
+    await access(filePath)
+  } catch (error) {
+    if (error && error.code === "ENOENT") return null
+    throw error
+  }
+  return readFile(filePath, "utf8")
+}
+
 export async function ensureParentDir(filePath) {
   await mkdir(path.dirname(filePath), { recursive: true })
 }
@@ -529,10 +539,6 @@ export function designPath(projectDir = projectRoot, name) {
 
 export function tasksPath(projectDir = projectRoot, name) {
   return path.join(changeDir(projectDir, name), "tasks.md")
-}
-
-export function pluginTemplateDir(projectDir = projectRoot) {
-  return path.join(projectDir, ".opencode", "opencode-spec", "templates")
 }
 
 export function projectConfigPath(projectDir = projectRoot) {
@@ -689,22 +695,15 @@ export async function resolveChangeMeta(projectDir = projectRoot, name) {
   return inferChangeMetaFromLocation(projectDir, slug, location)
 }
 
-export async function getTemplate(projectDir = projectRoot, templateName) {
-  // 1. 用户项目自定义模板优先
-  const projectTemplatePath = path.join(pluginTemplateDir(projectDir), `${templateName}.md`)
-  const projectTemplate = await readOptionalText(projectTemplatePath)
-  if (projectTemplate != null) {
-    return projectTemplate
-  }
-
-  // 2. 插件包内置模板
+export async function getTemplate(templateName) {
+  // Project templates remain disabled until the host can verify explicit user trust.
   const builtinTemplatePath = path.join(pluginTemplatesDir, `${templateName}.md`)
-  const builtinTemplate = await readOptionalText(builtinTemplatePath)
+  const builtinTemplate = await readOptionalAssetText(builtinTemplatePath)
   if (builtinTemplate != null) {
     return builtinTemplate
   }
 
-  // 3. 兜底：硬编码默认模板
+  // Fall back to the built-in default when the packaged template is missing.
   return DEFAULT_TEMPLATES[templateName]
 }
 
@@ -883,7 +882,7 @@ export async function getArtifactInstructions(projectDir = projectRoot, name, ar
   const status = await getArtifactStatus(projectDir, meta.slug, artifactId)
   const definition = getArtifactDefinition(artifactId)
   const templateName = artifactTemplateName(artifactId)
-  const template = renderTemplate(await getTemplate(projectDir, templateName), { name: meta.slug, slug: meta.slug })
+  const template = renderTemplate(await getTemplate(templateName), { name: meta.slug, slug: meta.slug })
 
   const dependencies = await Promise.all(
     definition.requires.map(async (depId) => {

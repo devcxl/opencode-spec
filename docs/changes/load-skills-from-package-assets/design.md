@@ -9,7 +9,7 @@ The reference scripts must continue to write workflow data under the workspace-s
 **Goals:**
 - Load skill definitions and reference scripts directly from the installed plugin package.
 - Apply command/script path substitutions to the `Skill.Info` content in memory without changing packaged files.
-- Resolve built-in templates from the package while preserving project override and hard-coded fallback priority.
+- Resolve templates from the package, then the hard-coded fallback; do not read project override paths until a verifiable host-mediated trust contract exists.
 - Remove temporary resource creation, cleanup, and error aggregation that exists only to manage that copy.
 - Preserve workspace data isolation and the registered skill IDs, aliases, and behavior.
 
@@ -33,7 +33,7 @@ Delete `setupSkillsDir()` and `cleanupSkillsDir()` and remove their use from `se
 
 ### Resolve templates relative to the packaged reference script
 
-Keep the existing template precedence: project override, package-bundled template, then `DEFAULT_TEMPLATES`. The reference script's location under `assets/skills/_shared/references/` has the same relative relationship to `assets/templates/` in both source and packed package layouts, so bundled templates can be read directly without changing their contents or copying them.
+Use this precedence: package-bundled template, then `DEFAULT_TEMPLATES`. Do not resolve or inspect `.opencode/opencode-spec/templates/`; the host does not currently provide a verifiable explicit-user-confirmation boundary. The reference script's location under `assets/skills/_shared/references/` has the same relative relationship to `assets/templates/` in both source and packed package layouts, so bundled templates can be read directly without changing their contents or copying them.
 
 Only a missing optional template falls through to the next source. If a bundled template exists but cannot be read, propagate the I/O error rather than silently masking a package or permission defect.
 
