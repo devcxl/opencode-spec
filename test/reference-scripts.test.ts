@@ -590,6 +590,100 @@ describe("reference scripts", () => {
     expect(template).toContain("## Why")
   })
 
+  it("validate --change 返回有效变更的校验结果", async () => {
+    const projectDir = await createWorkspace()
+    const { baseDir, slug } = await prepareChange(projectDir, "Validate Change")
+    await writeFile(path.join(baseDir, "specs", "spec.md"), "# Spec\n", "utf8")
+
+    const result = await runJson(projectDir, "validate", [`--change=${slug}`])
+
+    expect(result.slug).toBe(slug)
+    expect(result.valid).toBe(true)
+    expect(result.errors).toEqual([])
+    expect(Array.isArray(result.warnings)).toBe(true)
+    expect(result.files).toBeDefined()
+  })
+
+  it("validate --change 在缺少 artifacts 时返回 valid false 并列出缺失项", async () => {
+    const projectDir = await createWorkspace()
+    await runJson(projectDir, "new-change", ["Missing Artifacts Change"])
+
+    const result = await runJson(projectDir, "validate", ["--change=missing-artifacts-change"])
+
+    expect(result.valid).toBe(false)
+    expect(result.errors).toEqual(
+      expect.arrayContaining([expect.stringContaining("proposal.md"), expect.stringContaining("tasks.md")]),
+    )
+  })
+
+  it("validate 缺参和未知参数返回 JSON 用法错误", async () => {
+    const projectDir = await createWorkspace()
+    await runJson(projectDir, "new-change", ["Validate Args Change"])
+
+    for (const args of [["validate"], ["validate", "--change=validate-args-change", "--unknown=1"]]) {
+      const failure = await runCli(projectDir, args).then(
+        () => undefined,
+        (error: unknown) => error as Error & { code?: number; stderr?: string },
+      )
+      expect(failure?.code).toBe(1)
+      expect(JSON.parse(String(failure?.stderr))).toMatchObject({ error: expect.stringMatching(/Usage:|Unknown or invalid/) })
+    }
+  })
+
+  it("verify --change 返回可归档状态并拒绝未知参数", async () => {
+    const projectDir = await createWorkspace()
+    const { baseDir, slug } = await prepareChange(projectDir, "Verify Change")
+    await writeFile(path.join(baseDir, "specs", "spec.md"), "# Spec\n", "utf8")
+
+    const ready = await runJson(projectDir, "verify", [`--change=${slug}`])
+    expect(ready.slug).toBe(slug)
+    expect(ready.readyToArchive).toBe(true)
+    expect(ready.critical).toEqual([])
+
+    const failure = await runCli(projectDir, ["verify", `--change=${slug}`, "--unknown=1"]).then(
+      () => undefined,
+      (error: unknown) => error as Error & { code?: number; stderr?: string },
+    )
+    expect(failure?.code).toBe(1)
+    expect(JSON.parse(String(failure?.stderr))).toMatchObject({ error: expect.stringContaining("Unknown or invalid") })
+  })
+
+  it("verify --change 报告未完成任务", async () => {
+    const projectDir = await createWorkspace()
+    const { baseDir, slug } = await prepareChange(projectDir, "Pending Verify Change")
+    await writeFile(path.join(baseDir, "specs", "spec.md"), "# Spec\n", "utf8")
+    await writeFile(path.join(baseDir, "tasks.md"), "# Tasks\n\n## Implementation\n- [ ] 1.1 待办\n", "utf8")
+
+    const result = await runJson(projectDir, "verify", [`--change=${slug}`])
+
+    expect(result.readyToArchive).toBe(false)
+    expect(result.pendingTaskIds).toEqual(["1.1"])
+    expect(result.critical.join("\n")).toContain("1.1")
+  })
+
+  it("validate 与 verify 遵守逐次调用的 OPENSPEC_DIR 隔离", async () => {
+    const projectDir = await createWorkspace()
+    const openspecDir = "planning docs"
+    await runJson(projectDir, "new-change", ["Scoped Verify Change"], { OPENSPEC_DIR: openspecDir })
+    const scopedChangeDir = path.join(projectDir, openspecDir, "changes", "scoped-verify-change")
+    await writeFile(path.join(scopedChangeDir, "proposal.md"), "# Proposal\n", "utf8")
+    await writeFile(path.join(scopedChangeDir, "specs", "spec.md"), "# Spec\n", "utf8")
+    await writeFile(path.join(scopedChangeDir, "design.md"), "# Design\n", "utf8")
+    await writeFile(path.join(scopedChangeDir, "tasks.md"), "# Tasks\n\n## Implementation\n- [x] 1.1 完成\n", "utf8")
+
+    const validated = await runJson(projectDir, "validate", ["--change=scoped-verify-change"], { OPENSPEC_DIR: openspecDir })
+    expect(validated.valid).toBe(true)
+
+    const verified = await runJson(projectDir, "verify", ["--change=scoped-verify-change"], { OPENSPEC_DIR: openspecDir })
+    expect(verified.readyToArchive).toBe(true)
+
+    const unscoped = await runCli(projectDir, ["validate", "--change=scoped-verify-change"]).then(
+      () => undefined,
+      (error: unknown) => error as Error & { code?: number },
+    )
+    expect(unscoped?.code).toBe(1)
+  })
+
   it("getTemplate 读取插件包模板失败时传播 I/O 错误", async () => {
     const projectDir = await createWorkspace()
     const fakeReferencePath = path.join(

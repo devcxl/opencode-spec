@@ -11,6 +11,8 @@ import {
   markChangeTasks,
   prepareApply,
   runJsonCli,
+  validateChange,
+  verifyChange,
 } from "./openspec.js"
 import { createWorkspaceFilesystem } from "./workspace-fs.js"
 
@@ -88,6 +90,20 @@ await runJsonCli(async () => {
         : []
 
       return markChangeTasks(workspace, name, completeTaskIds, getArgValue("--verification-summary", args) ?? undefined)
+    }
+
+    case "validate": {
+      validateArguments(args, 0, ["--change"], [], "validate --change=<name>")
+      const name = getArgValue("--change", args)
+      if (!name) throw new Error("Usage: openspec-cli validate --change=<name>")
+      return validateChange(workspace, name, { strict: true })
+    }
+
+    case "verify": {
+      validateArguments(args, 0, ["--change"], [], "verify --change=<name>")
+      const name = getArgValue("--change", args)
+      if (!name) throw new Error("Usage: openspec-cli verify --change=<name>")
+      return verifyChange(workspace, name)
     }
 
     case "archive": {
