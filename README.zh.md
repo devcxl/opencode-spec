@@ -73,7 +73,9 @@ OpenSpec 默认输出到项目根下的 `openspec/` 目录。如需自定义，�
 常用入口：
 
 - **commands**（12 个核心命令，支持 6 个标准简写别名）：`/opsx-propose`、`/opsx-explore`、`/opsx-apply`、`/opsx-archive`，以及标准简写 `/opsx-new`、`/opsx-continue`、`/opsx-ff`、`/opsx-update`、`/opsx-sync`、`/opsx-verify`（同时完全兼容原 `/opsx-*-change` 命名）
-- **skills**（12 个核心技能，支持上游标准别名）：`openspec-propose`、`openspec-explore`、`openspec-apply`（及 `openspec-apply-change`）、`openspec-archive`（及 `openspec-archive-change`）及 8 个扩展技能
+- **skills**（13 个核心技能，支持上游标准别名）：`openspec`（总入口/路由）、`openspec-propose`、`openspec-explore`、`openspec-apply`（及 `openspec-apply-change`）、`openspec-archive`（及 `openspec-archive-change`）及 8 个扩展技能
+
+统一 CLI 提供 `list`、`new-change`、`status`、`instructions`、`prepare-apply`、`mark-tasks`、`validate`、`verify`、`archive` 子命令。
 
 如果你希望：
 

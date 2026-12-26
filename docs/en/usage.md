@@ -52,6 +52,7 @@ Archive completed change.
 | Command | `/opsx-explore` | Requirement exploration |
 | Command | `/opsx-apply` | Task implementation |
 | Command | `/opsx-archive` | Archive completed |
+| Skill | `openspec` | Entry point skill: routes the task to the matching workflow skill |
 | Skill | `openspec-propose` | Agent invokes directly |
 | Skill | `openspec-explore` | Agent invokes directly |
 | Skill | `openspec-apply` | Agent invokes directly |
@@ -85,6 +86,7 @@ All skills execute the shared Node CLI at `assets/skills/_shared/references/open
 - `list`
 - `new-change <name>`, `status <name>`, `instructions <artifact-id> --change=<name>`
 - `prepare-apply --change=<name>`, `mark-tasks --change=<name> ...`
+- `validate --change=<name>`, `verify --change=<name>`
 - `archive --change=<name> ...` (including the `--instructions` mode)
 
 The CLI dispatches to the shared workflow implementation in `openspec.js`; it replaces the external OpenSpec CLI without adding that dependency. Extension skills reuse these same subcommands.

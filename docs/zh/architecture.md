@@ -22,13 +22,14 @@ OpenCode 调用已注册的命令和技能；命令通过 `ctx.session.prompt` �
 ```text
 <package>/assets/skills/                 OpenCode V2 Skill.Info
 ├── openspec-propose/SKILL.md     ───→  path 指向包内文件
-│   └── references/                      content 中的脚本路径在内存中改写
+│                                            content 中的脚本路径在内存中改写
+├── openspec/SKILL.md                    总入口/路由技能
 └── ...
 ```
 
 - 从插件包的 `assets/skills/` 读取 skill 文件，不复制到临时目录或项目目录
 - 注册前在内存中把 `.opencode/skills/` 占位符改写为包内脚本路径；源文件保持不变
-- 通过 `ctx.skill.transform` 注册 12 个内置技能及 2 个别名，共 14 个条目
+- 通过 `ctx.skill.transform` 注册 13 个内置技能及 2 个别名，共 15 个条目
 - 卸载时无需清理资源副本
 - bootstrap prompt 只从包内 `assets/prompts/` 读取，不检查项目 prompt 覆盖
 - 模板从包内 `assets/templates/` 读取，缺失时使用 `DEFAULT_TEMPLATES`；不检查项目模板覆盖
@@ -55,9 +56,20 @@ assets/commands/            ctx.command.transform
 - 内容包含可用 slash commands 列表和推荐流程
 - 如果当前上下文已有引导标记，则不重复添加
 
+## 上游同步基线
+
+内置 skills 与参考脚本对齐上游 OpenSpec 的基线记录在 `assets/upstream-openspec.lock.json`：
+
+- 固定上游版本（`@fission-ai/openspec` 2.4.2，commit `4f1cfc7`）与同步时间
+- `skills`：每个内置 skill 目录对应的上游来源路径
+- `cli`：上游命令到本插件统一 CLI 子命令的映射（不支持的标记为 `unsupported`）
+- `divergences`：有意不支持的上游能力与原因（store、workset、preset、lifecycle actions、config profile、custom schema、multi-repo 等）
+
+同步后的 SKILL.md 自包含上游所需指引（不依赖运行时读取 `references/` 文件），并把所有命令行示例改写为包内统一 CLI 调用。`test/upstream-sync.test.ts` 离线校验基线清单与内置 skill 集合、CLI 子命令的一致性。
+
 ## 能力边界
 
-插件使用内置 OpenSpec 风格脚本，不依赖上游 `openspec` CLI，也不承诺覆盖其全部命令、schema 或校验规则。目录配置必须位于项目内；不支持 V1 插件入口。
+插件使用内置 OpenSpec 风格脚本，不依赖上游 `openspec` CLI，也不承诺覆盖其全部命令、schema 或校验规则。目录配置必须位于项目内；不支持 V1 插件入口。统一 CLI 提供 `list`、`new-change`、`status`、`instructions`、`prepare-apply`、`mark-tasks`、`validate`、`verify`、`archive` 子命令。
 
 ## 参考脚本的调用方式
 

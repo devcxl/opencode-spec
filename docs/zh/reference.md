@@ -23,20 +23,21 @@
 
 | Skill | 说明 | 统一 CLI 子命令 |
 |-------|------|---------|
-| `openspec-propose` | 创建 change 并生成 artifacts | `new-change`、`status`、`instructions` |
+| `openspec` | 总入口/路由，按任务选择 workflow skill | `list`、`status`、`verify` |
+| `openspec-propose` | 创建 change 并生成 artifacts | `new-change`、`status`、`instructions`、`validate` |
 | `openspec-explore` | 探索问题、澄清需求 | `list` |
 | `openspec-apply` | 执行实现并标记任务 | `prepare-apply`、`mark-tasks` |
-| `openspec-archive` | 归档完成的 change | `archive` |
+| `openspec-archive` | 归档完成的 change | `archive`、`validate`、`verify` |
 | `openspec-new-change` | 逐步启动 change | 复用 propose 子命令 |
 | `openspec-continue-change` | 创建下一个 artifact | 复用 propose 子命令 |
 | `openspec-ff-change` | 按依赖顺序生成规划文件 | 复用 propose 子命令 |
 | `openspec-update-change` | 修订现有规划文件 | 复用 `status`、`instructions` |
-| `openspec-sync-specs` | 合并 delta 到主规格 | Agent 处理，复用 `status` |
-| `openspec-verify-change` | 核对实现与 artifacts | 复用 apply 子命令 |
+| `openspec-sync-specs` | 合并 delta 到主规格 | Agent 处理，复用 `status`、`instructions` |
+| `openspec-verify-change` | 核对实现与 artifacts | `verify`、`prepare-apply` |
 | `openspec-bulk-archive-change` | 批量归档 | 复用 `list`、`archive` |
 | `openspec-onboard` | 引导完整工作流 | 复用核心子命令 |
 
-所有操作统一通过插件包内的 Node 入口 `assets/skills/_shared/references/openspec-cli.js` 执行。
+所有操作统一通过插件包内的 Node 入口 `assets/skills/_shared/references/openspec-cli.js` 执行，可用子命令：`list`、`new-change`、`status`、`instructions`、`prepare-apply`、`mark-tasks`、`validate`、`verify`、`archive`。
 
 ## 工作流
 

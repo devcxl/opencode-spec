@@ -52,6 +52,7 @@ explore（可选，随时使用）
 | Command | `/opsx-explore` | 需求探索 |
 | Command | `/opsx-apply` | 任务执行 |
 | Command | `/opsx-archive` | 归档完成 |
+| Skill | `openspec` | 总入口技能：按任务路由到对应 workflow skill |
 | Skill | `openspec-propose` | Agent 直接调用 |
 | Skill | `openspec-explore` | Agent 直接调用 |
 | Skill | `openspec-apply` | Agent 直接调用 |
@@ -85,6 +86,7 @@ explore（可选，随时使用）
 - `list`
 - `new-change <name>`、`status <name>`、`instructions <artifact-id> --change=<name>`
 - `prepare-apply --change=<name>`、`mark-tasks --change=<name> ...`
+- `validate --change=<name>`、`verify --change=<name>`
 - `archive --change=<name> ...`（包括 `--instructions` 模式）
 
 CLI 将子命令分发到 `openspec.js` 中的共享工作流实现；它替代外部 OpenSpec CLI，不增加该依赖。扩展技能复用这些子命令。

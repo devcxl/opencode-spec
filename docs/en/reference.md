@@ -23,20 +23,21 @@ This document summarizes commands, skills, and workflow provided by `opencode-sp
 
 | Skill | Description | Unified CLI operations |
 |-------|-------------|-------------------|
-| `openspec-propose` | Create change and generate artifacts | `new-change`, `status`, `instructions` |
+| `openspec` | Entry point/router; selects the workflow skill for the task | `list`, `status`, `verify` |
+| `openspec-propose` | Create change and generate artifacts | `new-change`, `status`, `instructions`, `validate` |
 | `openspec-explore` | Explore problems, clarify requirements | `list` |
 | `openspec-apply` | Implement and mark tasks complete | `prepare-apply`, `mark-tasks` |
-| `openspec-archive` | Archive completed change | `archive` |
+| `openspec-archive` | Archive completed change | `archive`, `validate`, `verify` |
 | `openspec-new-change` | Start a change incrementally | Reuses propose operations |
 | `openspec-continue-change` | Create the next artifact | Reuses propose operations |
 | `openspec-ff-change` | Create planning artifacts in order | Reuses propose operations |
 | `openspec-update-change` | Revise existing planning artifacts | Reuses `status` and `instructions` |
-| `openspec-sync-specs` | Merge change specs into main specs | Agent-driven; reuses `status` |
-| `openspec-verify-change` | Review implementation against artifacts | Reuses apply operations |
+| `openspec-sync-specs` | Merge change specs into main specs | Agent-driven; reuses `status` and `instructions` |
+| `openspec-verify-change` | Review implementation against artifacts | `verify`, `prepare-apply` |
 | `openspec-bulk-archive-change` | Archive multiple changes | Reuses `list` and `archive` |
 | `openspec-onboard` | Guided workflow | Reuses core operations |
 
-All operations use the bundled Node entry point `assets/skills/_shared/references/openspec-cli.js`.
+All operations use the bundled Node entry point `assets/skills/_shared/references/openspec-cli.js`, with subcommands `list`, `new-change`, `status`, `instructions`, `prepare-apply`, `mark-tasks`, `validate`, `verify`, and `archive`.
 
 ## Workflow
 

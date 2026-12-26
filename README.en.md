@@ -19,9 +19,9 @@
 The plugin targets OpenCode V2 and registers these capabilities at runtime (no files are written to the project's `.opencode/` directory):
 
 - **commands** (12 core commands with 6 standard shorthand aliases): `/opsx-propose`, `/opsx-explore`, `/opsx-apply`, `/opsx-archive`, plus shorthands `/opsx-new`, `/opsx-continue`, `/opsx-ff`, `/opsx-update`, `/opsx-sync`, `/opsx-verify` (fully compatible with `-change` full forms)
-- **skills** (12 core skills with upstream aliases): `openspec-propose`, `openspec-explore`, `openspec-apply` (and `openspec-apply-change`), `openspec-archive` (and `openspec-archive-change`) plus 8 extension skills
+- **skills** (13 core skills with upstream aliases): `openspec` (entry point and router), `openspec-propose`, `openspec-explore`, `openspec-apply` (and `openspec-apply-change`), `openspec-archive` (and `openspec-archive-change`) plus 8 extension skills
 
-Each skill includes built-in JavaScript reference scripts, replacing external openspec CLI.
+Each skill includes built-in JavaScript reference scripts, replacing external openspec CLI. The unified CLI provides `list`, `new-change`, `status`, `instructions`, `prepare-apply`, `mark-tasks`, `validate`, `verify`, and `archive` subcommands.
 
 ## Installation
 

@@ -22,13 +22,14 @@ The plugin completes injection through these steps:
 ```text
 <package>/assets/skills/                 OpenCode V2 Skill.Info
 ├── openspec-propose/SKILL.md     ───→  path points to the package file
-│   └── references/                      script paths are rendered in memory
+│                                            script paths are rendered in memory
+├── openspec/SKILL.md                    entry point and router skill
 └── ...
 ```
 
 - Reads skill files from the package's `assets/skills/`; it does not copy them to a temp or project directory
 - Rewrites `.opencode/skills/` placeholders to package script paths in memory; source files remain unchanged
-- Registers 12 built-in skills and 2 aliases (14 entries) through `ctx.skill.transform`
+- Registers 13 built-in skills and 2 aliases (15 entries) through `ctx.skill.transform`
 - Unloading requires no resource-copy cleanup
 - Bootstrap prompts are read only from package `assets/prompts/`; project prompt overrides are not inspected
 - Templates are read from package `assets/templates/`, then `DEFAULT_TEMPLATES`; project template overrides are not inspected
@@ -55,9 +56,20 @@ assets/commands/            ctx.command.transform
 - Content includes available slash commands and recommended workflow
 - Skips injection if the current context already contains the guidance marker
 
+## Upstream sync baseline
+
+The baseline that bundled skills and reference scripts align with is recorded in `assets/upstream-openspec.lock.json`:
+
+- Pinned upstream version (`@fission-ai/openspec` 2.4.2, commit `4f1cfc7`) and sync date
+- `skills`: upstream source path for each bundled skill directory
+- `cli`: mapping from upstream commands to bundled unified CLI subcommands (unsupported ones marked `unsupported`)
+- `divergences`: intentionally unsupported upstream capabilities and reasons (store, workset, preset, lifecycle actions, config profile, custom schema, multi-repo, etc.)
+
+Synced SKILL.md files inline the required upstream guidance (no runtime reads of `references/` files) and rewrite every command example to the bundled unified CLI. `test/upstream-sync.test.ts` verifies the lock, skill set, and CLI subcommands offline.
+
 ## Boundaries
 
-The plugin uses its own bundled OpenSpec-style scripts, not the upstream `openspec` CLI. It does not provide all upstream CLI commands, schema types, or validation guarantees. Directory options must stay within the project; V1-only plugin entrypoints are not supported.
+The plugin uses its own bundled OpenSpec-style scripts, not the upstream `openspec` CLI. It does not provide all upstream CLI commands, schema types, or validation guarantees. Directory options must stay within the project; V1-only plugin entrypoints are not supported. The unified CLI provides `list`, `new-change`, `status`, `instructions`, `prepare-apply`, `mark-tasks`, `validate`, `verify`, and `archive` subcommands.
 
 ## How reference scripts are invoked
 

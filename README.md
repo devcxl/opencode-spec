@@ -19,9 +19,9 @@
 插件面向 OpenCode V2，在运行时注册以下能力（不向项目 `.opencode/` 目录写入文件）：
 
 - **commands**（12 个核心命令，支持 6 个标准简写别名）：`/opsx-propose`、`/opsx-explore`、`/opsx-apply`、`/opsx-archive`，以及标准简写 `/opsx-new`、`/opsx-continue`、`/opsx-ff`、`/opsx-update`、`/opsx-sync`、`/opsx-verify`（同时完全兼容原 `/opsx-*-change` 命名）
-- **skills**（12 个核心技能，支持上游标准别名）：`openspec-propose`、`openspec-explore`、`openspec-apply`（及 `openspec-apply-change`）、`openspec-archive`（及 `openspec-archive-change`）及 8 个扩展技能
+- **skills**（13 个核心技能，支持上游标准别名）：`openspec`（总入口/路由）、`openspec-propose`、`openspec-explore`、`openspec-apply`（及 `openspec-apply-change`）、`openspec-archive`（及 `openspec-archive-change`）及 8 个扩展技能
 
-每个 skill 内置 JavaScript 参考脚本，替代外部 openspec CLI。
+每个 skill 内置 JavaScript 参考脚本，替代外部 openspec CLI；统一 CLI 提供 `list`、`new-change`、`status`、`instructions`、`prepare-apply`、`mark-tasks`、`validate`、`verify`、`archive` 子命令。
 
 ## 安装
 

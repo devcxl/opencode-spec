@@ -21,5 +21,7 @@ OpenSpec 工作流已启用。
 - /opsx-bulk-archive — 批量归档多个变更
 - /opsx-onboard — 引导式完整工作流教学
 
+技能总入口：`openspec`（按任务路由到各 workflow skill）；统一 CLI 支持 list / new-change / status / instructions / prepare-apply / mark-tasks / validate / verify / archive。
+
 推荐流程：propose → specs → design → tasks → apply → archive
 </EXTREMELY_IMPORTANT>
