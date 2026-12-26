@@ -1,0 +1,93 @@
+{
+  "repository": "Fission-AI/OpenSpec",
+  "package": "@fission-ai/openspec",
+  "version": "2.4.2",
+  "commit": "4f1cfc7",
+  "syncedAt": "2026-12-26T00:00:00.000Z",
+  "skills": {
+    "openspec": { "upstreamPath": "skills/openspec/SKILL.md" },
+    "openspec-apply": { "upstreamPath": "skills/openspec-apply-change/SKILL.md" },
+    "openspec-archive": { "upstreamPath": "skills/openspec-archive-change/SKILL.md" },
+    "openspec-bulk-archive-change": { "upstreamPath": "skills/openspec-bulk-archive-change/SKILL.md" },
+    "openspec-continue-change": { "upstreamPath": "skills/openspec-continue-change/SKILL.md" },
+    "openspec-explore": { "upstreamPath": "skills/openspec-explore/SKILL.md" },
+    "openspec-ff-change": { "upstreamPath": "skills/openspec-ff-change/SKILL.md" },
+    "openspec-new-change": { "upstreamPath": "skills/openspec-new-change/SKILL.md" },
+    "openspec-onboard": { "upstreamPath": "skills/openspec-onboard/SKILL.md" },
+    "openspec-propose": { "upstreamPath": "skills/openspec-propose/SKILL.md" },
+    "openspec-sync-specs": { "upstreamPath": "skills/openspec-sync-specs/SKILL.md" },
+    "openspec-update-change": { "upstreamPath": "skills/openspec-update-change/SKILL.md" },
+    "openspec-verify-change": { "upstreamPath": "skills/openspec-verify-change/SKILL.md" }
+  },
+  "cli": {
+    "list": "list",
+    "new change": "new-change",
+    "status": "status",
+    "instructions <artifact-id>": "instructions",
+    "instructions apply": "prepare-apply",
+    "validate": "validate",
+    "verify": "verify",
+    "archive": "archive",
+    "init": "unsupported",
+    "update": "unsupported",
+    "store": "unsupported",
+    "workset": "unsupported",
+    "preset": "unsupported",
+    "lifecycle": "unsupported",
+    "config": "unsupported",
+    "schemas": "unsupported",
+    "templates": "unsupported",
+    "context": "unsupported",
+    "show": "unsupported",
+    "view": "unsupported",
+    "doctor": "unsupported",
+    "feedback": "unsupported",
+    "instructions create": "unsupported",
+    "instructions archive": "unsupported",
+    "instructions specs": "instructions",
+    "validate --specs": "unsupported",
+    "validate --all": "unsupported"
+  },
+  "divergences": [
+    {
+      "capability": "store",
+      "handling": "omitted from bundled skills; CLI has no --store option",
+      "reason": "本插件只使用项目内的单一 OpenSpec 目录，不支持外部 store 仓库"
+    },
+    {
+      "capability": "workset",
+      "handling": "omitted from bundled skills; CLI has no workset commands",
+      "reason": "多仓并行工作集超出单项目插件范围"
+    },
+    {
+      "capability": "preset",
+      "handling": "omitted from bundled skills; CLI has no preset commands",
+      "reason": "插件资源只读加载，不支持跨项目 preset 分发"
+    },
+    {
+      "capability": "lifecycle actions",
+      "handling": "omitted from bundled skills; instructions/prepare-apply return no lifecycle field",
+      "reason": "项目配置不参与插件执行，且禁止读取项目级覆盖"
+    },
+    {
+      "capability": "config profile",
+      "handling": "omitted from bundled skills; no profile/update command",
+      "reason": "技能与命令固定由插件包注册，无全局安装与 profile 切换"
+    },
+    {
+      "capability": "custom schema",
+      "handling": "omitted from bundled skills; spec-driven schema is built in",
+      "reason": "内置参考脚本只实现 spec-driven 工作流"
+    },
+    {
+      "capability": "multi-repo",
+      "handling": "omitted from bundled skills; only current project workspace is supported",
+      "reason": "参考脚本受工作区文件系统边界约束"
+    },
+    {
+      "capability": "project config and instructions context/rules",
+      "handling": "instructions returns empty context/rules; skills still treat them as optional constraints",
+      "reason": "项目覆盖被禁用，配置不参与运行"
+    }
+  ]
+}

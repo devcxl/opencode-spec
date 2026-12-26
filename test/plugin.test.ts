@@ -111,15 +111,27 @@ afterEach(() => {
 })
 
 describe("OpencodeSpec v2 skills registration", () => {
-  it("注册全部 12 个 skills 及上游规范别名（共 14 个）", async () => {
+  it("注册全部 13 个 skills 及上游规范别名（共 15 个）", async () => {
     const state = await setup()
-    expect(state.skills.size).toBe(14)
+    expect(state.skills.size).toBe(15)
+    expect(state.skills.has("openspec")).toBe(true)
     expect(state.skills.has("openspec-propose")).toBe(true)
     expect(state.skills.has("openspec-onboard")).toBe(true)
     expect(state.skills.has("openspec-apply")).toBe(true)
     expect(state.skills.has("openspec-apply-change")).toBe(true)
     expect(state.skills.has("openspec-archive")).toBe(true)
     expect(state.skills.has("openspec-archive-change")).toBe(true)
+  })
+
+  it("总入口 openspec 路由表引用的 skill 均可达", async () => {
+    const state = await setup()
+    const router = state.skills.get("openspec")!
+    expect(router).toBeDefined()
+    const referenced = [...router.content.matchAll(/\| `(openspec-[a-z0-9-]+)`/g)].map((match) => match[1])
+    expect(referenced.length).toBeGreaterThanOrEqual(12)
+    for (const name of referenced) {
+      expect(state.skills.has(name), `missing routed skill: ${name}`).toBe(true)
+    }
   })
 
   it("解析 frontmatter、剥离 frontmatter 并重写 .opencode/skills/ 路径", async () => {
@@ -130,7 +142,7 @@ describe("OpencodeSpec v2 skills registration", () => {
 
     expect(skill.path).toBe(sourcePath)
     expect(skill.name).toBe("openspec-propose")
-    expect(skill.description).toContain("Propose a new change")
+    expect(skill.description).toContain("Propose a new OpenSpec change")
     expect(skill.content).not.toContain("name: openspec-propose")
     expect(skill.content).not.toContain(".opencode/skills/")
     expect(skill.content).toContain(path.join(repoRoot, "assets", "skills", "_shared", "references", "openspec-cli.js"))
